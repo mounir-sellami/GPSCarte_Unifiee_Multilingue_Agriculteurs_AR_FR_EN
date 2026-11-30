@@ -2746,6 +2746,8 @@ html.auth-locked #authGate,#authGate.auth-show{display:flex;}
 .head-auth[hidden]{display:none;}
 .head-auth .auth-user{display:inline-flex;align-items:center;gap:6px;padding:7px 14px;border-radius:999px;background:rgba(255,255,255,.14);color:#fff;font:700 .78rem 'Cairo',sans-serif;border:1px solid rgba(255,255,255,.28);max-width:260px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
 .head-auth .btn-auth{padding:8px 16px;font-size:.8rem;}
+.head-auth .btn-fs{background:rgba(255,255,255,.14);color:#fff;border:1px solid rgba(255,255,255,.35);box-shadow:none;}
+.head-auth .btn-fs.fs-off{opacity:.8;}
 .head-auth .btn-logout{background:var(--cream,#faf6ee);color:var(--olive-dark,#375029);box-shadow:0 2px 0 #cdbf9f;}
 .head-auth .btn-quit{background:#b3261e;color:#fff;box-shadow:0 2px 0 #7a1812;}
 @media(max-width:700px){.head-auth{width:100%;}.head-auth .btn-auth{flex:1;justify-content:center;}}
@@ -3062,6 +3064,7 @@ html.auth-locked #authGate,#authGate.auth-show{display:flex;}
 
         <div class="head-auth" id="headAuth" hidden>
           <span class="auth-user" id="authUserChip"></span>
+          <button type="button" class="btn btn-auth btn-fs" id="fsToggleBtn"></button>
           <button type="button" class="btn btn-auth btn-logout" id="authLogoutBtn"></button>
           <button type="button" class="btn btn-auth btn-quit" id="authQuitBtn"></button>
         </div>
@@ -12553,13 +12556,62 @@ const I18N = {
   applyOverlayBackground();
   window.__ufmLogoPromise = runStartupLogoCheck();
 
-  /* Plein écran : uniquement juste après l'appui sur « Afficher les
-     données » (le navigateur exige une action de l'utilisateur). */
+  /* Plein écran automatique (après « Afficher les données »).
+     - Sur Android : désactivé par défaut.
+     - Ailleurs : activé par défaut.
+     - Le choix est modifiable avec le bouton ⛶ de l'en-tête et mémorisé. */
   (function(){
     const root = document.documentElement;
     const request = root.requestFullscreen || root.webkitRequestFullscreen || root.msRequestFullscreen;
+    const isAndroid = /Android/i.test(navigator.userAgent || '');
+    const KEY = 'ufm_autofs';
+
+    function getPref(){
+      try{
+        const v = localStorage.getItem(KEY);
+        if(v === '1') return true;
+        if(v === '0') return false;
+      }catch(_){}
+      return !isAndroid;
+    }
+    function setPref(on){ try{ localStorage.setItem(KEY, on ? '1' : '0'); }catch(_){} }
+
+    const LBL = {
+      fr:{on:'⛶ Plein écran : Oui', off:'⛶ Plein écran : Non', title:'Activer/désactiver le plein écran automatique'},
+      en:{on:'⛶ Full screen: On',   off:'⛶ Full screen: Off',  title:'Enable/disable automatic full screen'},
+      ar:{on:'⛶ ملء الشاشة: مفعّل', off:'⛶ ملء الشاشة: متوقف', title:'تفعيل/إيقاف ملء الشاشة التلقائي'}
+    };
+    const btn = document.getElementById('fsToggleBtn');
+    function refreshBtn(){
+      if(!btn) return;
+      let lg = 'fr';
+      try{ lg = (typeof currentLang !== 'undefined' && currentLang) || document.documentElement.lang || 'fr'; }catch(_){}
+      const L = LBL[lg] || LBL.fr, on = getPref();
+      btn.textContent = on ? L.on : L.off;
+      btn.title = L.title;
+      btn.classList.toggle('fs-off', !on);
+      btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    }
+    if(btn){
+      if(!request) btn.hidden = true;   // navigateur sans API plein écran (ex. iPhone)
+      btn.addEventListener('click', function(){
+        const on = !getPref();
+        setPref(on);
+        if(!on){
+          try{
+            if(document.fullscreenElement && document.exitFullscreen) document.exitFullscreen();
+            else if(document.webkitFullscreenElement && document.webkitExitFullscreen) document.webkitExitFullscreen();
+          }catch(_){}
+        }
+        refreshBtn();
+      });
+      try{ new MutationObserver(refreshBtn).observe(document.documentElement,{attributes:true,attributeFilter:['lang','data-current-lang']}); }catch(_){}
+      refreshBtn();
+    }
+
     if(!request) return;
     function enterFullscreen(){
+      if(!getPref()) return;
       if(document.fullscreenElement || document.webkitFullscreenElement) return;
       try{
         const r = request.call(root);
