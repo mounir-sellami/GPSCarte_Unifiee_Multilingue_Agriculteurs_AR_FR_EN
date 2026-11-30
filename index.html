@@ -11075,7 +11075,7 @@ const I18N = {
        automatiquement l'application depuis son lien officiel.
      ======================================================= */
   const OFFICIAL_APP_URL =
-    'https://mounir-sellami.github.io/Unified_Farmer_Coordinates_Map_Multilingual_AR_FR_EN/';
+    'https://mounir-sellami.github.io/GPSCarte_Unifiee_Multilingue_Agriculteurs_AR_FR_EN/';
 
   /* Le chemin de l'image de protection n'est pas écrit en clair
      dans le code source : il est stocké encodé et reconstitué
@@ -11097,14 +11097,19 @@ const I18N = {
         resolve(ok);
       };
 
-      const img = new Image();
-      img.onload  = () => finish(true);
-      img.onerror = () => finish(false);
-      // Anti-cache pour ne pas se fier à un ancien résultat mis en cache.
-      img.src = getProtectedAssetPath() + '?_check=' + Date.now();
+      let attempt = 0;
+      const tryLoad = () => {
+        attempt++;
+        const img = new Image();
+        img.onload  = () => finish(true);
+        img.onerror = () => { if(attempt < 2) setTimeout(tryLoad, 1500); else finish(false); };
+        // Anti-cache pour ne pas se fier à un ancien résultat mis en cache.
+        img.src = getProtectedAssetPath() + '?_check=' + Date.now();
+      };
+      tryLoad();
 
       // Filet de sécurité si la requête reste bloquée / sans réponse.
-      setTimeout(() => finish(false), 10000);
+      setTimeout(() => finish(false), 30000);
     });
   }
 
@@ -11135,6 +11140,12 @@ const I18N = {
 
   /* Image absente : message puis rechargement depuis le lien officiel. */
   function redirectToOfficialApp(){
+    // Déjà sur le site officiel : ne jamais se rediriger vers soi-même.
+    try{
+      const here = window.location.origin + window.location.pathname.replace(/[^\/]*$/, '');
+      const off  = new URL(OFFICIAL_APP_URL);
+      if(here.toLowerCase() === (off.origin + off.pathname).toLowerCase()) return;
+    }catch(_){}
     // Durée d'affichage du toast avant redirection (ms).
     const REDIRECT_TOAST_DURATION = 5000;
     try{
